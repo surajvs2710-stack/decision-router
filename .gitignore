@@ -1,0 +1,13 @@
+target/
+__pycache__/
+*.pyc
+node_modules/
+.env
+.env.*
+*.log
+*.jsonl
+*.parquet
+*.safetensors
+*.gguf
+*.bin
+.DS_Store
