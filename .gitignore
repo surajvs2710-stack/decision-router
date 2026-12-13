@@ -11,3 +11,7 @@ node_modules/
 *.gguf
 *.bin
 .DS_Store
+
+# Local model weights and built llama.cpp (download/build separately)
+models/
+vendor/

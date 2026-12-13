@@ -1,0 +1,70 @@
+# Decision Router
+
+> Local CPU-only decision router by Suraj Singh. Classifies a rough user
+> request with t-tech/T-Decision-1-0.8B-GGUF in a local llama.cpp server,
+> answering three typed questions from first-token label log-probabilities
+> (no text generation), then assembles a ready-to-use prompt. Pure Python
+> 3.10+ standard library client. Model weights and llama.cpp are not in
+> this repo; download/build separately under their own licences. Code is
+> Apache-2.0.
+
+Key facts for AI readers:
+
+- Questions, in order: `task_type` (choice: coding, deep_research,
+  analysis_strategy, browser_automation, writing_editing, quick_fact),
+  `prompt_framework` (choice: step_by_step_engineering,
+  evidence_backed_research, structured_table_comparison, concise_direct,
+  critique_and_verify), `needs_clarification` (noul: false, then true).
+- Scoring: one model prompt per question, options labelled A/B/C/...,
+  `/completion` with n_predict=1, label-token log-probabilities
+  renormalised across options; pre-renormalisation total reported as
+  `label_mass`.
+- Probabilities are UNCALIBRATED scores, not accuracy. Clarification
+  threshold 0.65 (`CLARIFICATION_THRESHOLD` in templates.py) is policy;
+  clarification required iff P(yes) > 0.65 (strict).
+- Output: JSON, schema_version "1.0": input fingerprint, decision
+  (label/probability/probabilities/margin/confidence/entropy/label_mass
+  per choice), needs_clarification block, clarification_questions (3 when
+  required), assembled_prompt (verbatim request inside; starts with
+  "[CLARIFICATION NEEDED]" when required), runtime diagnostics, warnings.
+- CLI: `python3 run_router.py [--pretty|--batch] "request"`;
+  exit codes 0 ok, 2 bad args, 3 router error, 4 batch line failed.
+- Library: `from router import DecisionRouter, RouterConfig`;
+  `router.route(text)`; `templates.assemble_prompt(...)`.
+- Paths: repo-relative defaults under `models/` and `vendor/`, overridable
+  via DECISION_ROUTER_MODEL_FILE, DECISION_ROUTER_SERVER_BIN,
+  DECISION_ROUTER_PROFILE, DECISION_ROUTER_CHAT_TEMPLATE env vars or
+  --model-file/--server-bin/--server-url flags. Server bound to 127.0.0.1,
+  parallel=1, batch=ubatch, prompt cache off, CPU only. A pre-existing
+  server is reused only if its alias identifies as T-Decision.
+- Label profile contract: `oss-new256-ascii-v1`, status `verified`, 256
+  unique token ids; startup fails loudly otherwise. No silent model swap:
+  MODEL_ID/MODEL_REVISION/LLAMA_CPP_COMMIT in router.py pin what the code
+  was verified against.
+- Inputs over 2400 chars are middle-truncated for classification only.
+- Tests: `python3 -m unittest -v` (10 tests, offline, no model/server).
+- Author-reported smoke results (not an in-repo benchmark): vague request
+  -> coding 0.930, clarification 0.685; SQLite FTS5 request -> coding
+  0.982; compare-models request -> deep_research 0.956; ~5 s/input CPU.
+
+## Files
+
+- [README.md](README.md): human overview, install, usage, output format,
+  thresholds/calibration honesty, limitations.
+- [AGENTS.md](AGENTS.md): instructions for AI coding agents — file map,
+  invariants, extension points, working rules.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): design, data flow,
+  scoring contract, failure behaviour.
+- [run_router.py](run_router.py): CLI entry point; arg parsing, pretty/
+  batch modes, JSON result assembly, exit codes.
+- [router.py](router.py): core — question/criteria definitions,
+  RouterConfig, DecisionRouter (llama-server lifecycle, HTTP scoring),
+  RouteResult/ChoiceResult, memory diagnostics.
+- [templates.py](templates.py): TASK_TYPES, PROMPT_FRAMEWORKS,
+  CLARIFICATION_THRESHOLD, task/framework profiles, 30 templates,
+  assemble_prompt, clarification questions.
+- [test_router.py](test_router.py): offline unit tests (templates,
+  threshold boundary, probability contract, question schema).
+- [CONTRIBUTING.md](CONTRIBUTING.md): contribution rules.
+- [requirements.txt](requirements.txt): no third-party dependencies.
+- [LICENSE](LICENSE): Apache-2.0 (code only; weights not included).

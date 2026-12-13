@@ -278,12 +278,31 @@ def process_peak_rss_mib(pid: int | None) -> float | None:
 # --------------------------------------------------------------------------
 
 
+def _env_path(name: str, default: Path) -> Path:
+    value = os.environ.get(name)
+    return Path(value).expanduser() if value else default
+
+
 @dataclass
 class RouterConfig:
-    model_file: Path = DEFAULT_MODEL_FILE
-    server_bin: Path = DEFAULT_SERVER_BIN
-    profile_path: Path = DEFAULT_PROFILE
-    chat_template_path: Path = DEFAULT_CHAT_TEMPLATE
+    # Paths default to repo-relative locations and can be overridden with
+    # environment variables (or the CLI flags in run_router.py):
+    #   DECISION_ROUTER_MODEL_FILE, DECISION_ROUTER_SERVER_BIN,
+    #   DECISION_ROUTER_PROFILE, DECISION_ROUTER_CHAT_TEMPLATE
+    model_file: Path = field(
+        default_factory=lambda: _env_path("DECISION_ROUTER_MODEL_FILE", DEFAULT_MODEL_FILE)
+    )
+    server_bin: Path = field(
+        default_factory=lambda: _env_path("DECISION_ROUTER_SERVER_BIN", DEFAULT_SERVER_BIN)
+    )
+    profile_path: Path = field(
+        default_factory=lambda: _env_path("DECISION_ROUTER_PROFILE", DEFAULT_PROFILE)
+    )
+    chat_template_path: Path = field(
+        default_factory=lambda: _env_path(
+            "DECISION_ROUTER_CHAT_TEMPLATE", DEFAULT_CHAT_TEMPLATE
+        )
+    )
     host: str = "127.0.0.1"
     port: int = 30000
     ctx_size: int = 4096
@@ -659,7 +678,8 @@ class DecisionRouter:
             "model": {
                 "id": MODEL_ID,
                 "revision": MODEL_REVISION,
-                "file": str(cfg.model_file),
+                # Basename only: never leak a local absolute path in output.
+                "file": cfg.model_file.name,
                 "quant": next(
                     (q for q in ("Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0") if q in cfg.model_file.name),
                     None,
